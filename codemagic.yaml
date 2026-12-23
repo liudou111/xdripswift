@@ -1,0 +1,68 @@
+# Build an unsigned xDrip4iOS IPA without Apple Developer credentials, Match or
+# TestFlight. Start a build manually in Codemagic (no triggering block, so
+# pushes do not consume free build minutes).
+#
+# The resulting IPA is unsigned; re-sign it with AltStore / Sideloadly /
+# 爱思助手 using your own Apple ID before installing on iOS.
+
+workflows:
+  xdrip4ios-unsigned-ipa:
+    name: Build xDrip4iOS unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: 27.3
+      vars:
+        XDRIP_TEAM: UNSIGNED
+    scripts:
+      - name: Show Xcode version
+        script: xcodebuild -version
+
+      - name: Configure Development Team
+        script: |
+          # xDrip/xDrip.xcconfig includes ../xDripConfigOverride.xcconfig (gitignored).
+          # XDRIP_DEVELOPMENT_TEAM drives DEVELOPMENT_TEAM, MAIN_APP_BUNDLE_IDENTIFIER
+          # and the App Group identifiers, so a nonempty placeholder keeps them valid.
+          echo "XDRIP_DEVELOPMENT_TEAM = ${XDRIP_TEAM}" > xDripConfigOverride.xcconfig
+          echo "Building with XDRIP_DEVELOPMENT_TEAM=${XDRIP_TEAM}"
+
+      # Compile with code signing completely disabled (no identity, no profile).
+      - name: Build unsigned app
+        script: |
+          mkdir -p buildlog artifacts Payload
+          set -o pipefail
+          xcodebuild \
+            -workspace xdrip.xcworkspace \
+            -scheme xdrip \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build 2>&1 | tee buildlog/xcodebuild.log
+
+      # Wrap the .app in a standard IPA container.
+      - name: Package unsigned IPA
+        script: |
+          set -euo pipefail
+          APP_PATH="build/Build/Products/Release-iphoneos/xdrip.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Expected app bundle not found at $APP_PATH"
+            exit 1
+          fi
+          rm -rf Payload
+          mkdir -p Payload artifacts
+          cp -R "$APP_PATH" Payload/
+          zip -qry artifacts/xDrip4iOS-unsigned.ipa Payload
+          if compgen -G "build/Build/Products/Release-iphoneos/*.dSYM" > /dev/null; then
+            (cd build/Build/Products/Release-iphoneos && zip -qry "$CM_BUILD_DIR/artifacts/dSYM.zip" *.dSYM)
+          fi
+          echo "IPA SHA256: $(shasum -a 256 artifacts/xDrip4iOS-unsigned.ipa | awk '{print $1}')"
+          ls -lh artifacts/
+
+    artifacts:
+      - artifacts/xDrip4iOS-unsigned.ipa
+      - artifacts/dSYM.zip
+      - buildlog/xcodebuild.log
