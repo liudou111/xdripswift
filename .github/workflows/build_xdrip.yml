@@ -34,10 +34,10 @@ jobs:
       - name: Configure Development Team
         run: |
           # xDrip/xDrip.xcconfig includes ../xDripConfigOverride.xcconfig (gitignored).
-          # A nonempty XDRIP_DEVELOPMENT_TEAM keeps BUNDLE_IDENTIFIER and the App
-          # Group identifiers well-formed without an Apple Developer account.
-          echo "XDRIP_DEVELOPMENT_TEAM = UNSIGNED" > xDripConfigOverride.xcconfig
-          echo "Building with XDRIP_DEVELOPMENT_TEAM=UNSIGNED"
+          # Must match Trio's effective DEVELOPER_TEAM so both apps share
+          # group.org.nightscout.##TEAM_ID##.trio.trio-app-group (OS-AID Share).
+          echo "XDRIP_DEVELOPMENT_TEAM = ##TEAM_ID##" > xDripConfigOverride.xcconfig
+          echo "Building with XDRIP_DEVELOPMENT_TEAM=##TEAM_ID##"
 
       # Compile with code signing completely disabled (no identity, no profile).
       - name: Build unsigned app

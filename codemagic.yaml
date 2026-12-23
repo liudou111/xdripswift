@@ -13,7 +13,10 @@ workflows:
     environment:
       xcode: 27.3
       vars:
-        XDRIP_TEAM: UNSIGNED
+        # Must match Trio's effective DEVELOPER_TEAM so both apps share
+        # group.org.nightscout.##TEAM_ID##.trio.trio-app-group (OS-AID Share).
+        # Quoted because '#' starts a YAML comment otherwise.
+        XDRIP_TEAM: "##TEAM_ID##"
     scripts:
       - name: Show Xcode version
         script: xcodebuild -version
